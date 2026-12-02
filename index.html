@@ -506,6 +506,7 @@
           <button class="small" onclick="addWater(500)">+500 ml</button>
           <button class="small" onclick="addWater(-250)">-250 ml</button>
         </div>
+
         <div class="grid-2" style="margin-top:12px">
           <div>
             <label for="todayWater">මුළු වතුර (ml)</label>
@@ -516,6 +517,20 @@
             <input type="number" step="100" id="todaySteps" oninput="refreshTodayKPIs()" />
           </div>
         </div>
+
+        <div class="btn-row">
+          <button class="small" onclick="addSteps(2000)">+2,000 Steps</button>
+          <button class="small" onclick="addSteps(6000)">+6,000 Steps</button>
+        </div>
+
+        <label class="check-item" style="margin-top:10px; margin-bottom:6px;">
+          <input type="checkbox" id="chkSteps10k" onchange="toggle10kSteps()" />
+          <div>
+            <strong id="stepsCheckLabel">10,000 Steps Done</strong>
+            <div class="muted">Tick කළ විට Steps ඉලක්කය auto සම්පූර්ණ වේ</div>
+          </div>
+        </label>
+
         <div class="progress-wrap"><div class="progress-bar" id="stepsBar"></div></div>
       </div>
 
@@ -939,15 +954,17 @@
     }
 
     function populateSettingsInputs() {
+      const stepTarget = state.targets.steps || 10000;
       document.getElementById("scriptUrlInput").value = state.scriptUrl || DEFAULT_SCRIPT_URL;
       document.getElementById("targetKcal").value = state.targets.kcal;
       document.getElementById("targetProtein").value = state.targets.protein;
       document.getElementById("targetWater").value = state.targets.water;
-      document.getElementById("targetSteps").value = state.targets.steps;
+      document.getElementById("targetSteps").value = stepTarget;
       document.getElementById("kpiKcalTarget").textContent = `/ ${state.targets.kcal.toLocaleString()} kcal`;
       document.getElementById("kpiProteinTarget").textContent = `/ ${state.targets.protein}g`;
       document.getElementById("kpiWaterTarget").textContent = `/ ${state.targets.water.toLocaleString()} ml`;
-      document.getElementById("kpiStepsTarget").textContent = `/ ${state.targets.steps.toLocaleString()}`;
+      document.getElementById("kpiStepsTarget").textContent = `/ ${stepTarget.toLocaleString()}`;
+      document.getElementById("stepsCheckLabel").textContent = `${stepTarget.toLocaleString()} Steps Done`;
     }
 
     function loadTodayForm() {
@@ -987,6 +1004,7 @@
       const { kcal, protein } = calcDailyTotals();
       const water = Math.max(0, Number(document.getElementById("todayWater").value || 0));
       const steps = Math.max(0, Number(document.getElementById("todaySteps").value || 0));
+      const stepTarget = state.targets.steps || 10000;
 
       document.getElementById("kpiKcal").textContent = kcal.toLocaleString();
       document.getElementById("kpiProtein").textContent = `${protein}g`;
@@ -994,15 +1012,34 @@
       document.getElementById("kpiSteps").textContent = steps.toLocaleString();
 
       const wPct = Math.min(100, Math.round((water / (state.targets.water || 3500)) * 100));
-      const sPct = Math.min(100, Math.round((steps / (state.targets.steps || 10000)) * 100));
+      const sPct = Math.min(100, Math.round((steps / stepTarget) * 100));
       document.getElementById("waterBar").style.width = `${wPct}%`;
       document.getElementById("waterPctLabel").textContent = `${wPct}%`;
       document.getElementById("stepsBar").style.width = `${sPct}%`;
+      document.getElementById("chkSteps10k").checked = steps >= stepTarget;
     }
 
     function addWater(delta) {
       const cur = Number(document.getElementById("todayWater").value || 0);
       document.getElementById("todayWater").value = Math.max(0, cur + delta);
+      refreshTodayKPIs();
+    }
+
+    function addSteps(delta) {
+      const cur = Number(document.getElementById("todaySteps").value || 0);
+      document.getElementById("todaySteps").value = Math.max(0, cur + delta);
+      refreshTodayKPIs();
+    }
+
+    function toggle10kSteps() {
+      const checked = document.getElementById("chkSteps10k").checked;
+      const stepTarget = state.targets.steps || 10000;
+      const stepsEl = document.getElementById("todaySteps");
+      if (checked) {
+        stepsEl.value = stepTarget;
+      } else if (Number(stepsEl.value || 0) >= stepTarget) {
+        stepsEl.value = 0;
+      }
       refreshTodayKPIs();
     }
 
@@ -1345,7 +1382,8 @@
       document.getElementById("dashAvgKcal").textContent = kcals.length
         ? `${Math.round(kcals.reduce((a, b) => a + b, 0) / kcals.length).toLocaleString()} kcal` : "-- kcal";
 
-      const stepHits = filteredDaily.filter(d => Number(d.Steps || 0) >= (state.targets.steps || 10000)).length;
+      const stepTarget = state.targets.steps || 10000;
+      const stepHits = filteredDaily.filter(d => Number(d.Steps || 0) >= stepTarget).length;
       document.getElementById("dashStepHit").textContent = stepHits;
 
       drawWeightChart(filteredDaily);
